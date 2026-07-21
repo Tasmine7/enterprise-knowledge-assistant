@@ -8,9 +8,7 @@ venv/
 # Secrets
 .env
 
-# FAISS files (optional)
-vectorstore/index.faiss
-vectorstore/index.pkl
+
 
 # OS files
 .DS_Store
