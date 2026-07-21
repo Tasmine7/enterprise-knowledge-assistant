@@ -8,7 +8,7 @@ from langchain_openai import (
 )
 
 from langchain_community.vectorstores import FAISS
-from ticket_data import tickets
+from app.ticket_data import tickets
 
 load_dotenv()
 
