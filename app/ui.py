@@ -120,7 +120,7 @@ def load_resources():
         api_key=os.getenv("AZURE_OPENAI_API_KEY"),
         azure_deployment=os.getenv("AZURE_OPENAI_CHAT_DEPLOYMENT"),
         api_version=os.getenv("AZURE_OPENAI_API_VERSION"),
-        temperature=0
+        temperature=1
     )
 
     return db, llm
