@@ -18,7 +18,7 @@ load_dotenv()
 
 st.set_page_config(
     page_title="Enterprise Knowledge Assistant",
-    page_icon="🤖",
+    page_icon="烙",
     layout="wide"
 )
 
@@ -61,16 +61,16 @@ def lookup_ticket(ticket_id):
         return "Ticket not found."
 
     return f"""
-    ### Ticket Information
+### Ticket Information
 
-    **Ticket ID:** {ticket_id.upper()}
+**Ticket ID:** {ticket_id.upper()}
 
-    **Title:** {ticket['title']}
+**Title:** {ticket['title']}
 
-    **Status:** {ticket['status']}
+**Status:** {ticket['status']}
 
-    **Owner:** {ticket['owner']}
-    """
+**Owner:** {ticket['owner']}
+"""
 
 
 def calculate_leave_summary(leaves_taken):
@@ -82,19 +82,20 @@ def calculate_leave_summary(leaves_taken):
         remaining_percentage = round((remaining / TOTAL_ANNUAL_LEAVES) * 100, 2)
 
         return f"""
-        ### Leave Summary
+### Leave Summary
 
-        - Total Annual Leave: **24 days**
-        - Leaves Taken: **{leaves_taken} days**
-        - Remaining Leave: **{remaining} days**
+- Total Annual Leave: **24 days**
+- Leaves Taken: **{leaves_taken} days**
+- Remaining Leave: **{remaining} days**
 
-        - Leave Utilized: **{used_percentage}%**
-        - Leave Remaining: **{remaining_percentage}%**
+- Leave Utilized: **{used_percentage}%**
+- Leave Remaining: **{remaining_percentage}%**
 
-        - Maximum Carry Forward Allowed: **10 days**
-        """
+- Maximum Carry Forward Allowed: **10 days**
+"""
     except:
         return "Unable to calculate leave information."
+
 
 # ====================================================
 # LOAD RESOURCES
@@ -119,8 +120,7 @@ def load_resources():
         azure_endpoint=os.getenv("AZURE_OPENAI_ENDPOINT"),
         api_key=os.getenv("AZURE_OPENAI_API_KEY"),
         azure_deployment=os.getenv("AZURE_OPENAI_CHAT_DEPLOYMENT"),
-        api_version=os.getenv("AZURE_OPENAI_API_VERSION"),
-        temperature=1
+        api_version=os.getenv("AZURE_OPENAI_API_VERSION")
     )
 
     return db, llm
@@ -133,7 +133,7 @@ db, llm = load_resources()
 # ====================================================
 
 with st.sidebar:
-    st.title("🤖 Enterprise Assistant")
+    st.title("烙 Enterprise Assistant")
     st.markdown("---")
 
     st.subheader("Features")
@@ -146,9 +146,9 @@ with st.sidebar:
     st.markdown("---")
 
     st.subheader("Knowledge Base")
-    st.write("📄 HR")
-    st.write("💻 IT")
-    st.write("🔒 Security")
+    st.write(" HR")
+    st.write(" IT")
+    st.write(" Security")
     st.write("⚙️ Operations")
     st.write("❓ FAQs")
 
@@ -157,6 +157,7 @@ with st.sidebar:
 # ====================================================
 
 st.title("Enterprise Knowledge Assistant")
+
 st.caption(
     "Ask questions about company policies, VPN access, onboarding, benefits, travel reimbursement, tickets, and leave balances."
 )
@@ -170,6 +171,12 @@ if "messages" not in st.session_state:
 
 if "history" not in st.session_state:
     st.session_state.history = []
+
+if "awaiting_approval" not in st.session_state:
+    st.session_state.awaiting_approval = False
+
+if "pending_action" not in st.session_state:
+    st.session_state.pending_action = ""
 
 # ====================================================
 # DISPLAY CHAT HISTORY
@@ -186,7 +193,9 @@ for msg in st.session_state.messages:
 prompt = st.chat_input("Ask a question...")
 
 if prompt:
-    st.session_state.messages.append({"role": "user", "content": prompt})
+    st.session_state.messages.append(
+        {"role": "user", "content": prompt}
+    )
 
     with st.chat_message("user"):
         st.markdown(prompt)
@@ -194,21 +203,48 @@ if prompt:
     answer = ""
 
     # ==========================================
-    # HUMAN APPROVAL
+    # APPROVAL VALIDATION
     # ==========================================
-    if approval_required(prompt):
-        answer = f"""
-        ⚠️ Sensitive Action Detected
 
-        Human approval is required before this action may proceed.
+    if st.session_state.awaiting_approval:
+        if prompt.strip() == APPROVAL_CODE:
+            answer = f"""
+✅ Approval Validated
 
-        Manager Approval Code Required:
-        **{APPROVAL_CODE}**
-        """
+Proceeding with request:
+
+**{st.session_state.pending_action}**
+"""
+        else:
+            answer = """
+❌ Invalid Approval Code
+
+Action Blocked.
+"""
+
+        st.session_state.awaiting_approval = False
+        st.session_state.pending_action = ""
+
+    # ==========================================
+    # HUMAN APPROVAL WORKFLOW
+    # ==========================================
+
+    elif approval_required(prompt):
+        st.session_state.awaiting_approval = True
+        st.session_state.pending_action = prompt
+
+        answer = """
+⚠️ Sensitive Action Detected
+
+Manager approval is required before proceeding.
+
+Please enter the Manager Approval Code.
+"""
 
     # ==========================================
     # LEAVE TOOL
     # ==========================================
+
     elif "leave" in prompt.lower() and ("taken" in prompt.lower() or "used" in prompt.lower()):
         for word in prompt.split():
             if word.isdigit():
@@ -218,6 +254,7 @@ if prompt:
     # ==========================================
     # TICKET TOOL
     # ==========================================
+
     elif "ticket" in prompt.lower():
         for word in prompt.split():
             if word.upper().startswith("INC"):
@@ -227,31 +264,33 @@ if prompt:
     # ==========================================
     # RAG
     # ==========================================
+
     else:
         docs = db.similarity_search(prompt, k=3)
         context = "\n\n".join([doc.page_content for doc in docs])
         history = "\n".join(st.session_state.history)
 
         rag_prompt = f"""
-        You are an Enterprise Knowledge Assistant.
+You are an Enterprise Knowledge Assistant.
 
-        Conversation History:
-        {history}
+Conversation History:
+{history}
 
-        Retrieved Context:
-        {context}
+Retrieved Context:
+{context}
 
-        Question:
-        {prompt}
+Question:
+{prompt}
 
-        Instructions:
+Instructions:
 
-        - Answer only from context.
-        - Use conversation history.
-        - Include concise responses.
-        - If answer isn't found, say:
-        'I could not find that information in the company knowledge base.'
-        """
+- Answer only from the retrieved context.
+- Use conversation history when useful.
+- Be concise and professional.
+- If answer cannot be found, respond:
+
+'I could not find that information in the company knowledge base.'
+"""
 
         response = llm.invoke(rag_prompt)
         answer = response.content
@@ -267,11 +306,20 @@ if prompt:
             for source in sources:
                 answer += f"- {source}\n"
 
+    # ==========================================
+    # SAVE MEMORY
+    # ==========================================
+
     st.session_state.history.append(f"User: {prompt}")
     st.session_state.history.append(f"Assistant: {answer}")
+
+    # ==========================================
+    # DISPLAY ANSWER
+    # ==========================================
 
     with st.chat_message("assistant"):
         st.markdown(answer)
 
-    st.session_state.messages.append({"role": "assistant", "content": answer})
-
+    st.session_state.messages.append(
+        {"role": "assistant", "content": answer}
+    )
